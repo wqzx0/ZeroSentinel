@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ZeroSentinel local configuration and security event logs
+.env.*
+config.local.json
+data/

@@ -1,17 +1,18 @@
 import unittest
-from main import inspect
+from main import Detector
 
-class DetectionTests(unittest.TestCase):
+
+class DetectionCompatibilityTests(unittest.TestCase):
     def test_password(self):
-        clean, hits = inspect('{"password":"example-secret"}')
-        self.assertNotIn("example-secret", clean)
-        self.assertIn("credential_field", hits)
+        detector = Detector()
+        value = '{"password":"example-secret"}'
+        self.assertNotIn("example-secret", detector.redact(value, detector.find(value)))
 
     def test_safe(self):
-        self.assertEqual(inspect("Hello world"), ("Hello world", set()))
+        self.assertEqual(Detector().find("Hello world"), [])
 
     def test_custom(self):
-        self.assertIn("credential_field", inspect('{"custom":"example"}', ["custom"])[1])
+        self.assertTrue(Detector(("custom",)).find('{"custom":"synthetic-value"}'))
 
     def test_github(self):
-        self.assertIn("github", inspect("ghp_" + "A" * 36)[1])
+        self.assertIn("github-token", {hit.rule for hit in Detector().find("ghp_" + "A" * 36)})

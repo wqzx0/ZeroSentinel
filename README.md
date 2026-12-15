@@ -7,7 +7,7 @@
 [![CI](https://github.com/wqzx0/ZeroSentinel/actions/workflows/ci.yml/badge.svg)](https://github.com/wqzx0/ZeroSentinel/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.15-222222?logo=python&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-222222)
-![Version](https://img.shields.io/badge/Version-1.0.0-222222)
+![Version](https://img.shields.io/badge/Version-1.1.0-222222)
 
 Lightweight, local-first HTTP response inspection and data leak prevention.
 
@@ -30,9 +30,10 @@ Visitor ── HTTPS / edge proxy ── ZeroSentinel ── Private web applica
 - Detect common API keys, GitHub/AWS/Google/Stripe/Slack tokens, JWTs, private keys, database URLs and credential assignments.
 - Scan UTF-8 response bodies, decoded JSON strings and response headers.
 - Monitor, redact or block suspected leaks; preserve valid JSON where possible.
-- Add custom sensitive field names without arbitrary regular expressions.
+- Add custom sensitive fields and match explicitly configured environment secrets without printing their values.
+- Detect requests to common sensitive files, including `.env`, `.git` and private-key files.
 - Fixed upstream origin, bounded requests/responses, optional peer rate limiting and timeout enforcement.
-- Local JSONL event logs, terminal statistics and opt-in Discord notifications.
+- Rotating metadata-only JSONL event logs, terminal statistics and opt-in Discord notifications.
 - Docker support, unit tests and automated dependency update proposals.
 
 ## Quick start
@@ -80,6 +81,9 @@ Start your own application at `http://127.0.0.1:8000`, then access it via `http:
 | `uninspected_media_types` | `[]` | Explicit media exceptions for non-UTF-8 bodies |
 | `event_log` | `data/events.jsonl` | Metadata-only local event file |
 | `discord_webhook` | false | Enable optional Discord notifications |
+| `known_secret_env` | `[]` | Environment variable names to match by literal value |
+| `guard_sensitive_paths` | true | Detect common sensitive-file paths |
+| `event_log_max_bytes` | 5 MiB | Rotate event log and retain one backup |
 
 | Mode | Behavior |
 | :--- | :--- |
@@ -97,6 +101,26 @@ python -m unittest discover -s tests -v
 ```
 
 Discord alerts are disabled by default. To enable them, set `discord_webhook` to `true` and provide `ZEROSENTINEL_DISCORD_WEBHOOK` in the process environment. Alerts contain rule IDs, counts, actions and random request IDs, not matching values. Never commit your webhook URL.
+
+### Try the protection locally
+
+In a second terminal, start the synthetic upstream:
+
+```bash
+python examples/demo_server.py
+```
+
+Set `"mode": "block"` in `config.json` and run the proxy.
+
+```bash
+curl http://127.0.0.1:8080/
+curl http://127.0.0.1:8080/leak
+python main.py stats
+```
+
+The first response succeeds; the second is blocked with HTTP 502. A protected sensitive-file request gets HTTP 403. Monitor mode records but does not block detected patterns.
+
+To match your own secrets, list only their environment-variable **names** in `known_secret_env`, and inject the corresponding values through your deployment's secret manager. Missing or invalid values prevent startup. Values are held in memory and never deliberately written to logs. Use only credentials you own; rotate any known exposed credential.
 
 ## Deployment
 
@@ -118,7 +142,7 @@ The image sets `"bind": "0.0.0.0"` inside the container. If you mount a custom c
 
 ## Security scope
 
-ZeroSentinel is a **defense-in-depth prototype**, not a guarantee against data loss or a replacement for authentication, secret management, authorization, TLS, secure coding, or a full WAF. Detection is heuristic and may produce false positives and false negatives. Encoded/obfuscated, encrypted, split or unknown secret formats can evade it. Legitimate credentials returned by login APIs may be blocked or redacted; review application behavior carefully.
+ZeroSentinel is a **defense-in-depth prototype**, not a guarantee against data loss or a replacement for authentication, secret management, authorization, TLS, secure coding, or a full WAF. Detection is heuristic and may produce false positives and false negatives. Private-key markers and sensitive JSON keys block rather than attempting an unsafe partial redaction. Duplicate JSON keys and malformed JSON are rejected. The path guard is an additional check, not an access-control boundary. Encoded/obfuscated, encrypted, split or unknown secret formats can evade it. Legitimate credentials returned by login APIs may be blocked or redacted; review application behavior carefully.
 
 By default, `Set-Cookie` is excluded to avoid breaking sessions. Any configured media/header exception can permit leaks. Binary downloads, WebSockets, server-sent events, non-UTF-8 text and transparent production streaming are not supported by default. No outbound traffic besides the fixed upstream and the opt-in validated Discord endpoint is intentionally generated. Do not expose a backend or logs directly to the internet. This release has not undergone an independent security audit.
 

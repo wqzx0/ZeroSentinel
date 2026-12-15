@@ -7,9 +7,15 @@
   "max_response_bytes": 2097152,
   "timeout_seconds": 15,
   "concurrency": 32,
+  "rate_per_minute": 0,
+  "event_log": "data/events.jsonl",
   "extra_keys": [],
+  "uninspected_media_types": [],
   "ignored_response_headers": [
     "set-cookie"
   ],
-  "event_log": "data/events.jsonl"
+  "discord_webhook": false,
+  "known_secret_env": [],
+  "guard_sensitive_paths": true,
+  "event_log_max_bytes": 5242880
 }
