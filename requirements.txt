@@ -1,2 +1,2 @@
 httpx==0.29.0
-uvicorn==0.57.0
+uvicorn==0.58.0
